@@ -32,9 +32,15 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 #knob{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:var(--leaf)}
 #mini{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));width:168px;height:168px;padding:0;border-radius:50%;border:3px solid #f3ead2;outline:2px solid #3b4a5c;overflow:hidden;background:#3b4a5c;box-shadow:0 4px 14px #0004}
 #mini canvas{width:100%;height:100%}
-#big{position:fixed;inset:0;background:#1d2835f2;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;color:#f3ead2}
-#big canvas{max-width:100%;max-height:calc(100% - 90px);border-radius:8px;cursor:crosshair}
-#big p{margin:0;text-align:center}
+#big{position:fixed;inset:0;z-index:5;background:#4f6a66;color:#f3ead2}
+#bigc{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#big button{background:#ece5d3;border-color:#c9b98f;border-radius:22px}
+#mapTitle{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));margin:0;font:600 18px system-ui;text-shadow:0 1px 4px #000a;pointer-events:none}
+#closeMap{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
+#zoomer{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:40%;display:flex;flex-direction:column;gap:8px}
+#zoomer button{width:44px;height:44px;font-size:20px;padding:0}
+#card{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100% - 32px));box-sizing:border-box;background:#323c4ef5;border:1px solid #c9b98f;border-radius:12px;padding:14px}
+#card h2{margin:0;font-size:17px}#card p{margin:4px 0 12px;color:#cfd6e4}#card button{width:100%}
 @media(max-width:640px){
 #mini{width:116px;height:116px}
 #side{top:auto;left:12px;right:12px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-height:50%}
@@ -45,7 +51,9 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 @media(min-width:641px){#placesBtn{display:none}}
 </style>
 <button id="mini" aria-label="Open full map (M)" title="Open map (M)"><canvas width="336" height="336"></canvas></button>
-<div id="big" role="dialog" aria-label="Campus map" hidden><p>Tap anywhere to teleport there</p><canvas id="bigc"></canvas><button id="closeMap">Close map</button></div>
+<div id="big" role="dialog" aria-label="Campus map" hidden><canvas id="bigc"></canvas><p id="mapTitle">Campus map · R.M.D.</p><button id="closeMap">✕ Close</button>
+<div id="zoomer"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div id="card" hidden><h2 id="cardName"></h2><p id="cardSub"></p><button id="tp">Teleport</button></div></div>
 <div id="head" class="panel"><h1>RMDEC campus tour</h1><p>Kavaraipettai. Unofficial student project.</p></div>
 <nav id="side" class="panel shut"><input id="q" type="search" placeholder="Search blocks and grounds" aria-label="Search blocks and grounds"><div id="list"></div></nav>
 <div id="info" class="panel" hidden></div>
@@ -55,6 +63,7 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 <button id="orbitBtn" aria-pressed="true">Overview</button>
 <button id="walkBtn" aria-pressed="false">Walk</button>
 <button id="tourBtn" aria-pressed="false">Guided tour</button>
+<button id="avatarBtn">Avatar</button>
 <button id="placesBtn" aria-pressed="false">Places</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -63,7 +72,6 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 const S=.4,X=px=>(px-840)*S,Z=py=>(py-640)*S;
 // buildings: [floors, wall colour, rectangles x1,y1,x2,y2]
 const BUILD=[
- [2,0xf1dfc0,[[1500,240,1545,272]]],                       // B1
  [2,0xd9d5cc,[[1166,240,1208,272]]],                       // B3
  [2,0xf0d3b0,[[1060,243,1148,272]]],                       // B4
  [2,0xf0d3b0,[[912,222,1002,262]]],                        // B5
@@ -201,6 +209,11 @@ function sign(lines,w,h,bg,fg,x,y,z,ry){const c=document.createElement('canvas')
 rect(1286,274,1324,280,0x8c2f3a,.5,.8);sign(['RMD'],11,2,null,'#eef6dc',X(1305),.95,Z(277),0).rotation.x=-Math.PI/2;
 box(.2,14,.2,0xe8e8e8,X(1385),7,Z(277));[0xff9933,0xffffff,0x138808].forEach((c,i)=>box(3,.6,.1,c,X(1385)+1.6,13.6-i*.6,Z(277),false));
 
+// B1 chairman block: three cream storeys on a tan base, flat roof
+{const x=X(1522),z=Z(256),w=18,d=12.8;solid.push([X(1500),Z(240),X(1545),Z(272)]);box(w,3.6,d,0xc9a574,x,1.8,z);box(w,7.2,d,0xf7efd2,x,7.2,z);box(w,.9,d,0xf7efd2,x,11.2,z);
+ for(const h of[3.6,7.2,10.8])box(w+.5,.25,d+.5,0xffffff,x,h,z);for(let u=-w/2;u<=w/2;u+=4.5)box(.35,11.6,d+.2,0xfffaf0,x+u,5.8,z,false);
+ for(const h of[5.4,9])for(let u=-6.75;u<7;u+=4.5)box(2,1.4,d+.3,0x4a5560,x+u,h,z,false);box(3,3,3,0xf7efd2,x-6,13,z-3)}
+
 // temple
 for(let i=0;i<5;i++)box(9-i*1.5,2,6-i,i%2?0xd9b36a:0xc98a5a,X(378),1+i*2,Z(748));
 box(14,3,9,0xe8e0cc,X(360),1.5,Z(760));solid.push([X(342),Z(728),X(396),Z(772)]);
@@ -211,18 +224,21 @@ const RMKG=[[560,200,690,290],[560,330,690,420]];
 RMKG.forEach(r=>rect(...r,0x9aa394,.1));
 oval(800,320,160,80,0xc9bda8,.05,true);oval(800,320,146,66,0xa9ad9b,.09,true);
 // main gate: dark granite, two arched openings and a solid centre, as photographed
-const GX=X(1578),GZ=Z(290),STONE=0x5b403c;
+const GX=X(1578),GZ=Z(290),STONE=0x77767a,TRIM=0x8e4a3c;
 rect(1556,262,1600,318,0x55585b,.36,.06);
 for(const u of[-13,-4.6,4.6,13]){box(2,8,1.6,STONE,GX,4,GZ+u);solid.push([GX-1,GZ+u-.8,GX+1,GZ+u+.8])}
-box(2.2,1.6,27.6,STONE,GX,8.8,GZ);box(2.6,.3,28.2,0x4a3330,GX,9.75,GZ);
-box(1,7,8,0x6d4c46,GX,3.5,GZ);solid.push([GX-.6,GZ-4,GX+.6,GZ+4]);box(.2,1.6,2.6,0xcfd8dc,GX+.6,2,GZ,false);box(1.6,.2,8,0x4a3330,GX+.4,3.4,GZ);
+box(2.2,1.6,27.6,STONE,GX,8.8,GZ);box(2.6,.3,28.2,TRIM,GX,9.75,GZ);for(const u of[-13,-4.6,4.6,13])box(.15,7.4,.5,TRIM,GX+1,3.7,GZ+u,false);for(const u of[-2,2])box(.12,6.6,.5,TRIM,GX+.55,3.5,GZ+u,false);
+box(1,7,8,0x77767a,GX,3.5,GZ);solid.push([GX-.6,GZ-4,GX+.6,GZ+4]);box(.2,1.6,2.6,0xcfd8dc,GX+.6,2,GZ,false);box(1.6,.2,8,TRIM,GX+.4,3.4,GZ);
 for(const c of[-8.8,8.8]){ // arch curve, and gates swung open so walkers pass
  for(let i=-3;i<=3;i++)box(1.8,.2+(i*i)*.13,1.02,STONE,GX,8-(.2+i*i*.13)/2,GZ+c+i*.98);
- for(const k of[-1,1])box(3.4,3.4,.15,0x1c1c1e,GX-2.6,1.8,GZ+c+k*3.3)}
-// blue name board on the boundary wall
-box(.6,2,22,0xf2efe6,GX,1,GZ+26);box(.65,1.1,21,0xb98e62,GX,.8,GZ+26,false);solid.push([GX-.3,GZ+15,GX+.3,GZ+37]);
-for(const u of[-6,0,6])box(.2,5,.2,0x5b79a8,GX,3,GZ+26+u);box(.2,3.6,15,0x24418f,GX,6,GZ+26);
-sign(['R.M.D. ENGINEERING COLLEGE','(An Autonomous Institution)','Kavaraipettai'],14.6,3.4,'#24418f','#fff',GX+.12,6,GZ+26,Math.PI/2);
+ for(const k of[-1,1]){box(3.4,3.4,.15,0x1c1c1e,GX-2.6,1.8,GZ+c+k*3.3);for(const h of[1.4,2.6,3.6])box(3.4,.1,.18,0xc9a23f,GX-2.6,h,GZ+c+k*3.3,false)}}
+// cream and tan compound wall on the right of the gate, name board behind it
+box(.6,2.8,30,0xc9a574,GX,1.4,GZ-29);for(const h of[.9,2.85])box(.7,.18,30,0xf6f1e2,GX,h,GZ-29,false);
+for(let u=14;u<=44;u+=3)box(.75,2.9,.3,0xf6f1e2,GX,1.45,GZ-u,false);solid.push([GX-.4,GZ-44,GX+.4,GZ-14]);
+for(const u of[-4,4])box(.2,6,.2,0x3b4f73,GX-1,3,GZ-20+u);box(.2,2.8,11,0x24418f,GX-1,5.6,GZ-20);
+sign(['R.M.D. ENGINEERING COLLEGE','(An Autonomous Institution)','Kavaraipettai'],10.6,2.6,'#24418f','#fff',GX-.85,5.6,GZ-20,Math.PI/2);
+// public road outside
+rect(1590,0,1630,900,0x55585b,.2,.1);rect(1575,268,1590,312,0x8d8a83,.3,.06);
 // security room
 {const x=X(1558),z=Z(320);box(5,3.2,4,0xd09a52,x,1.6,z);box(1.2,2.3,.1,0x2b241f,x,1.15,z-2.03,false);
  const r=new THREE.Mesh(new THREE.ConeGeometry(4.4,1.6,4),mat(0xb8735a));r.position.set(x,4,z);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r);
@@ -261,12 +277,29 @@ const tags=P.map(p=>{const c=document.createElement('canvas');c.width=160;c.heig
  s.scale.set(.048,.0216,1);s.position.set(X(p.x),p.g==='d'?4:19,Z(p.y));scene.add(s);return s});
 
 const $=id=>document.getElementById(id);
-// walk marker: a floating diamond instead of a character
-const hero=new THREE.Group();{const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.34),new THREE.MeshBasicMaterial({color:0x38c6e8}));gem.scale.y=1.5;gem.position.y=.9;
- const ring=new THREE.Mesh(new THREE.RingGeometry(.45,.6,24),new THREE.MeshBasicMaterial({color:0xffffff}));ring.rotation.x=-Math.PI/2;ring.position.y=.45;
- const tip=new THREE.Mesh(new THREE.ConeGeometry(.18,.4,8),new THREE.MeshBasicMaterial({color:0xffd34d}));tip.rotation.x=-Math.PI/2;tip.position.set(0,.45,-.85);
- hero.add(gem,ring,tip)}hero.visible=false;scene.add(hero);
-let camD=8,camNow=8,sy=0,sp=.25,snap=true;
+// two stick-figure avatars, dressed by the RMK group college dress code
+const hero=new THREE.Group(),avatars={};
+function limb(g,c,r,len,x,y){const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,7),mat(c));m.position.y=-len/2;m.castShadow=true;p.add(m);g.add(p);return p}
+function part(g,geo,c,x,y,z){const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.castShadow=true;g.add(m);return m}
+for(const sex of['male','female']){const g=new THREE.Group(),f=sex==='female',skin=0xc68a62,top=f?0x8e2f55:0xdbe9f6,leg=f?0xeadfcb:0x242b3a;
+ const legs=[-.13,.13].map(x=>{const l=limb(g,leg,.07,.82,x,.86);part(l,new THREE.BoxGeometry(.17,.1,.3),0x151515,0,-.81,-.06);return l});
+ if(f){part(g,new THREE.CylinderGeometry(.18,.36,.95,10),top,0,1.04,0);
+  part(g,new THREE.BoxGeometry(.09,.75,.04),0xe0a93b,-.11,1.2,-.25).rotation.z=-.45;part(g,new THREE.BoxGeometry(.12,.8,.05),0xe0a93b,.17,1.12,.24)}
+ else{part(g,new THREE.CylinderGeometry(.22,.19,.68,10),top,0,1.2,0);part(g,new THREE.CylinderGeometry(.2,.2,.08,10),0x151515,0,.86,0);part(g,new THREE.BoxGeometry(.03,.6,.02),0x9fb4c9,0,1.2,-.22)}
+ const arms=[-.27,.27].map(x=>{const a=limb(g,top,.055,.34,x,1.47);part(a,new THREE.CylinderGeometry(.04,.04,.3,6),skin,0,-.48,0);return a});
+ part(g,new THREE.SphereGeometry(.23,14,10),skin,0,1.82,0);
+ part(g,new THREE.SphereGeometry(.25,14,10,0,7,0,f?1.75:1.25),0x17100c,0,1.84,.03).rotation.x=.28;
+ if(f)part(g,new THREE.CylinderGeometry(.08,.04,.6,8),0x17100c,0,1.5,.22);
+ for(const u of[-.08,.08])part(g,new THREE.SphereGeometry(.025,6,5),0x17100c,u,1.84,-.22);
+ // identity card
+ part(g,new THREE.BoxGeometry(.13,.17,.02),0x1f55b5,0,1.2,f?-.29:-.235);
+ g.userData={legs,arms};g.scale.setScalar(1.05);avatars[sex]=g;hero.add(g)}
+hero.visible=false;scene.add(hero);
+let avatar='male';try{if(localStorage.getItem('rmdec-avatar')==='female')avatar='female'}catch(e){}
+function setAvatar(v){avatar=v;for(const k in avatars)avatars[k].visible=k===v;const b=$('avatarBtn');b.textContent='Avatar: '+(v==='male'?'Male':'Female');
+ try{localStorage.setItem('rmdec-avatar',v)}catch(e){}}
+let stride=0;
+let camD=6,camNow=6,sy=0,sp=.25,snap=true;
 // short fade on every jump, so the view never flies across the campus
 const fade=()=>{snap=true;$('fade').animate([{opacity:1},{opacity:0}],{duration:350,easing:'ease-in'})};
 let mode='orbit',yaw=.0,pitch=.85,dist=520,tourT=null;
@@ -294,6 +327,7 @@ const shut=v=>{$('side').classList.toggle('shut',v);$('placesBtn').setAttribute(
 $('q').oninput=list;list();
 const TOUR=['Gate','B1','B2','B3','B10A','B10B','B12A','PG1','B14','PG7','B16','B19','B18'].map(c=>P.find(p=>p.c===c));
 function tour(i){go(TOUR[i]);tourT=setTimeout(()=>tour((i+1)%TOUR.length),4500)}
+$('avatarBtn').onclick=()=>setAvatar(avatar==='male'?'female':'male');setAvatar(avatar);
 $('orbitBtn').onclick=()=>{setMode('orbit');target.copy(home.t);dist=home.d;pitch=home.pitch;yaw=0;fade()};
 $('walkBtn').onclick=()=>{setMode('walk');eye.set(X(1552),1.7,Z(284));yaw=Math.PI/2;pitch=.22;fade()};
 $('tourBtn').onclick=()=>{setMode('tour');tour(0)};
@@ -327,21 +361,22 @@ const bridge=x=>Math.abs(x-X(1045))<3.4||Math.abs(x-X(1183))<3.4;
 const blocked=(x,z)=>solid.some(r=>inBox(x,z,r,.8))||(water.some(r=>inBox(x,z,r,0))&&!bridge(x));
 
 // minimap: the flat campus is drawn once, in campus-map pixel coordinates
-const M={x:80,y:0,w:1520,h:1200},base=document.createElement('canvas');base.width=M.w;base.height=M.h;
+const M={x:80,y:0,w:1580,h:1200},base=document.createElement('canvas');base.width=M.w;base.height=M.h;
 (()=>{const g=base.getContext('2d');g.translate(-M.x,-M.y);
  const R=(c,a,b,x,y)=>{g.fillStyle=c;g.fillRect(a,b,x-a,y-b)};
- R('#8fae72',M.x,M.y,M.x+M.w,M.y+M.h);
- g.fillStyle='#5d8a48';for(const[a,b]of spots){g.beginPath();g.arc(a,b,12,0,7);g.fill()}
- CANAL.forEach(r=>R('#4fbfe0',...r));
- for(const[a,b,c,d,col]of COURTS)R('#'+col.toString(16).padStart(6,'0'),a,b,c,d);
- g.fillStyle='#b59470';g.strokeStyle='#eecfa6';g.lineWidth=13;g.beginPath();g.ellipse(1388,513,133,76,0,0,7);g.fill();g.stroke();
- g.strokeStyle='#e8e2cf';g.lineWidth=18;g.lineCap='square';
- for(const[a,b,c,d]of[...ROADS,[1132,512,1180,468],[1132,556,1180,604],[1045,506,1183,506]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}
- BUILD.forEach(([,,parts])=>parts.forEach(([a,b,c,d])=>{R('#6b5a4c',a+4,b+6,c+4,d+6);R('#d9a47c',a,b,c,d)}));
- R('#c98a5a',364,734,392,766);
- for(const r of RMK)R('#b9bcb8',...r);for(const r of RMKG)R('#9aa394',...r);
- g.strokeStyle='#c9bda8';g.lineWidth=14;g.beginPath();g.ellipse(800,320,73,153,0,0,7);g.stroke()})();
-const mc=$('mini').firstElementChild,mg=mc.getContext('2d'),bc=$('bigc'),bg=bc.getContext('2d');bc.width=M.w;bc.height=M.h;
+ R('#6f8f76',M.x-900,M.y-900,M.x+M.w+900,M.y+M.h+900);
+ // painted patches so the ground is not one flat colour
+ let n=7;const rnd=()=>(n=n*16807%2147483647)/2147483647;
+ for(let i=0;i<260;i++){g.fillStyle=i%2?'#8aa57c55':'#56776b44';g.beginPath();g.ellipse(M.x+rnd()*M.w,M.y+rnd()*M.h,20+rnd()*70,14+rnd()*40,rnd()*3,0,7);g.fill()}
+ g.fillStyle='#4a6b52cc';for(const[a,b]of spots){g.beginPath();g.arc(a,b,11,0,7);g.arc(a+8,b-6,8,0,7);g.fill()}
+ CANAL.forEach(([a,b,c,d])=>{R('#c9d9bd',a-4,b-4,c+4,d+4);R('#3f8c9a',a,b,c,d)});
+ for(const[a,b,c,d]of COURTS){R('#e6dcc0',a-3,b-3,c+3,d+3);R('#a9906a',a,b,c,d)}
+ g.fillStyle='#b29a74';g.strokeStyle='#e6dcc0';g.lineWidth=10;g.beginPath();g.ellipse(1388,513,133,76,0,0,7);g.fill();g.stroke();
+ g.lineCap='round';for(const[w,col]of[[24,'#5d6650'],[16,'#d8cda8']]){g.lineWidth=w;g.strokeStyle=col;for(const[a,b,c,d]of[...ROADS,[1132,512,1180,468],[1132,556,1180,604],[1045,506,1183,506],[1610,20,1610,900]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}
+ const roof=(a,b,c,d,col)=>{R('#24352f88',a+6,b+9,c+6,d+9);R(col,a,b,c,d);g.strokeStyle='#5b4b3c';g.lineWidth=3;g.strokeRect(a,b,c-a,d-b);R('#ffffff44',a+3,b+3,c-3,(b+d)/2)};
+ BUILD.forEach(([,,parts])=>parts.forEach(r=>roof(...r,'#cfae86')));roof(1500,240,1545,272,'#cfae86');roof(1226,240,1466,272,'#cfae86');roof(364,734,392,766,'#c98a5a');
+ for(const r of RMK)roof(...r,'#8f9a92');for(const r of RMKG)R('#8f9a9288',...r)})();
+const mc=$('mini').firstElementChild,mg=mc.getContext('2d'),bc=$('bigc'),bg=bc.getContext('2d');
 // teleport waypoint, drawn as a diamond
 function pin(g,x,y,r){g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r*.7,y);g.lineTo(x,y+r);g.lineTo(x-r*.7,y);g.closePath();g.fillStyle='#38c6e8';g.fill();g.lineWidth=r*.22;g.strokeStyle='#fff';g.stroke()}
 function arrow(g,x,y,k){g.save();g.translate(x,y);g.rotate(-yaw);g.scale(k,k);
@@ -354,26 +389,45 @@ function drawMaps(){const[px,py]=here(),k=.9;
  for(const p of P)if(p.g!=='d')pin(mg,p.x,p.y,13);
  mg.setTransform(1,0,0,1,0,0);arrow(mg,168,168,1.1);
  if($('big').hidden)return;
- bg.setTransform(1,0,0,1,0,0);bg.drawImage(base,0,0);bg.translate(-M.x,-M.y);
- bg.font='bold 17px system-ui';bg.textAlign='center';bg.lineJoin='round';
- for(const p of P){pin(bg,p.x,p.y,13);bg.lineWidth=5;bg.strokeStyle='#1d2835';bg.strokeText(p.c,p.x,p.y+29);bg.fillStyle='#fff';bg.fillText(p.c,p.x,p.y+29)}
- bg.font='bold 34px system-ui';bg.lineWidth=7;bg.strokeText('RMK side',660,110);bg.fillText('RMK side',660,110);
- arrow(bg,px,py,1.3)}
-function openMap(v){$('big').hidden=!v;for(const k in keys)keys[k]=0;if(v){if(mode==='tour')setMode('orbit');$('closeMap').focus()}}
+ const r=Math.min(devicePixelRatio,2),W=bc.clientWidth,H=bc.clientHeight;
+ if(bc.width!==Math.round(W*r)){bc.width=W*r}if(bc.height!==Math.round(H*r)){bc.height=H*r}
+ bg.setTransform(r,0,0,r,0,0);bg.fillStyle='#4f6a66';bg.fillRect(0,0,W,H);
+ bg.translate(W/2,H/2);bg.scale(view.z,view.z);bg.translate(-view.x,-view.y);bg.drawImage(base,M.x,M.y);
+ // markers and names stay the same size on screen at every zoom
+ bg.setTransform(r,0,0,r,0,0);bg.textAlign='center';bg.lineJoin='round';bg.font='600 12px system-ui';
+ const at=(x,y)=>[(x-view.x)*view.z+W/2,(y-view.y)*view.z+H/2];
+ for(const p of P){const main=p.g==='a';if(view.z<.55&&!main)continue;const[x,y]=at(p.x,p.y);
+  if(picked&&picked.p===p){bg.beginPath();bg.arc(x,y,17,0,7);bg.strokeStyle='#ffe9a8';bg.lineWidth=3;bg.stroke()}
+  pin(bg,x,y,view.z<.55?8:11);if(view.z>=.9||(picked&&picked.p===p)){bg.lineWidth=4;bg.strokeStyle='#1d2835';bg.strokeText(p.n,x,y+25);bg.fillStyle='#fff';bg.fillText(p.n,x,y+25)}}
+ if(picked&&!picked.p){const[x,y]=at(picked.x,picked.y);bg.beginPath();bg.arc(x,y,9,0,7);bg.strokeStyle='#ffe9a8';bg.lineWidth=4;bg.stroke()}
+ const[ax,ay]=at(px,py);arrow(bg,ax,ay,.8)}
+const view={x:840,y:640,z:1};let picked=null,moved=0,gap=0;const mp=new Map();
+const setZoom=v=>view.z=THREE.MathUtils.clamp(v,Math.min(.35,innerWidth/M.w),3);
+function pick(v){picked=v;$('card').hidden=!v;if(!v)return;$('cardName').textContent=v.p?v.p.n:'Marked spot';$('cardSub').textContent=v.p?v.p.c+' · '+GROUPS[v.p.g]:'Open ground on the campus'}
+function openMap(v){$('big').hidden=!v;for(const k in keys)keys[k]=0;mp.clear();if(v){if(mode==='tour')setMode('orbit');const[x,y]=here();view.x=x;view.y=y;view.z=innerWidth>640?1.1:.8;pick(null);$('closeMap').focus()}}
 $('mini').onclick=()=>openMap(true);$('closeMap').onclick=()=>openMap(false);
+$('zin').onclick=()=>setZoom(view.z*1.35);$('zout').onclick=()=>setZoom(view.z/1.35);
 addEventListener('keydown',e=>{if(e.target===$('q'))return;if(e.code==='KeyM')openMap($('big').hidden);if(e.code==='Escape')openMap(false)});
-bc.onclick=e=>{const r=bc.getBoundingClientRect(),x=M.x+(e.clientX-r.left)/r.width*M.w,y=M.y+(e.clientY-r.top)/r.height*M.h;
- // a tap near a waypoint (within 22 screen pixels) picks that place
- let best,bd=22*M.w/r.width;for(const p of P){const n=Math.hypot(p.x-x,p.y-y);if(n<bd){bd=n;best=p}}
- openMap(false);setMode('walk');
- if(best)go(best);else{let a=x,b=y;if(blocked(X(a),Z(b)))[a,b]=roadPoint(x,y);eye.set(X(a),1.7,Z(b));pitch=.25;fade()}};
+bc.onwheel=e=>{e.preventDefault();setZoom(view.z*(1-Math.sign(e.deltaY)*.12))};
+bc.onpointerdown=e=>{bc.setPointerCapture(e.pointerId);mp.set(e.pointerId,[e.clientX,e.clientY]);if(mp.size===1)moved=0};
+bc.onpointermove=e=>{const q=mp.get(e.pointerId);if(!q)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+ if(mp.size===2){const[a,b]=[...mp.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)setZoom(view.z*n/gap);gap=n;moved=99;return}
+ view.x=THREE.MathUtils.clamp(view.x-dx/view.z,M.x,M.x+M.w);view.y=THREE.MathUtils.clamp(view.y-dy/view.z,M.y,M.y+M.h)};
+bc.onpointercancel=e=>{mp.delete(e.pointerId);gap=0};
+bc.onpointerup=e=>{const had=mp.delete(e.pointerId);gap=0;if(!had||moved>6)return;
+ const b=bc.getBoundingClientRect(),x=view.x+(e.clientX-b.left-b.width/2)/view.z,y=view.y+(e.clientY-b.top-b.height/2)/view.z;
+ let best,bd=24/view.z;for(const p of P){const n=Math.hypot(p.x-x,p.y-y);if(n<bd){bd=n;best=p}}pick(best?{p:best}:{x,y})};
+$('tp').onclick=()=>{const v=picked;openMap(false);setMode('walk');
+ if(v.p)go(v.p);else{let a=v.x,b=v.y;if(blocked(X(a),Z(b)))[a,b]=roadPoint(a,b);eye.set(X(a),1.7,Z(b));pitch=.25;fade()}};
 const clock=new THREE.Clock();
 (function frame(){const dt=Math.min(clock.getDelta(),.05),walk=mode==='walk';
  if(walk){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
   const v=(keys.ShiftLeft||keys.ShiftRight?30:13)*dt,nx=eye.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,nz=eye.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
   if(!blocked(nx,eye.z))eye.x=nx;if(!blocked(eye.x,nz))eye.z=nz;
   if(Math.hypot(f,s)>.1)hero.rotation.y=yaw-Math.atan2(s,f);else if(snap)hero.rotation.y=yaw;
-  hero.position.set(eye.x,0,eye.z);
+  hero.position.set(eye.x,.35,eye.z);
+  {const moving=Math.hypot(f,s)>.1;stride=moving?stride+dt*(keys.ShiftLeft||keys.ShiftRight?14:9):0;const w=moving?Math.sin(stride)*.6:0,u=avatars[avatar].userData;
+   u.legs[0].rotation.x=w;u.legs[1].rotation.x=-w;u.arms[0].rotation.x=-w*.8;u.arms[1].rotation.x=w*.8;u.arms[0].rotation.z=-.12;u.arms[1].rotation.z=.12}
   // gentle smoothing, and the camera pulls in before it would enter a wall
   if(snap){sy=yaw;sp=pitch}else{const k=1-Math.exp(-22*dt);sy+=(yaw-sy)*k;sp+=(pitch-sp)*k}
   const dirx=Math.sin(sy)*Math.cos(sp),dirz=Math.cos(sy)*Math.cos(sp);let free=camD;
