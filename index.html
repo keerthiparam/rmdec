@@ -12,7 +12,7 @@ html,body{height:100%;overflow:hidden}
 body{background:#bfdcea;color:var(--ink);font:14px/1.45 system-ui,sans-serif}
 canvas{display:block;touch-action:none}
 .panel{position:fixed;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px #0002}
-#head{top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));padding:10px 14px;max-width:min(330px,60vw)}
+#head{top:calc(12px + env(safe-area-inset-top,0px));left:calc(194px + env(safe-area-inset-left,0px));padding:10px 14px;max-width:min(330px,40vw)}
 h1{margin:0;font-size:18px;color:var(--leaf)}
 #head p{margin:2px 0 0;font-size:12px}
 #side{top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:250px;max-height:calc(100% - 100px);display:flex;flex-direction:column;overflow:hidden}
@@ -29,14 +29,22 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 #info{left:max(12px,env(safe-area-inset-left,0px));bottom:70px;padding:10px 14px;max-width:300px}
 #stick{position:fixed;left:24px;bottom:130px;width:110px;height:110px;border-radius:50%;background:#fbfaf4aa;border:2px solid var(--leaf);touch-action:none}
 #knob{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:var(--leaf)}
+#mini{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));width:168px;height:168px;padding:0;border-radius:50%;border:3px solid #f3ead2;outline:2px solid #3b4a5c;overflow:hidden;background:#3b4a5c;box-shadow:0 4px 14px #0004}
+#mini canvas{width:100%;height:100%}
+#big{position:fixed;inset:0;background:#1d2835f2;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;color:#f3ead2}
+#big canvas{max-width:100%;max-height:calc(100% - 90px);border-radius:8px;cursor:crosshair}
+#big p{margin:0;text-align:center}
 @media(max-width:640px){
+#mini{width:116px;height:116px}
 #side{top:auto;left:12px;right:12px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-height:50%}
 #side.shut{display:none}
-#head{max-width:calc(100% - 24px)}
-#info{bottom:auto;top:100px}
+#head{left:calc(142px + env(safe-area-inset-left,0px));right:12px;max-width:none}
+#info{bottom:auto;top:150px}
 }
 @media(min-width:641px){#placesBtn{display:none}}
 </style>
+<button id="mini" aria-label="Open full map (M)" title="Open map (M)"><canvas width="336" height="336"></canvas></button>
+<div id="big" role="dialog" aria-label="Campus map" hidden><p>Tap anywhere to teleport there</p><canvas id="bigc"></canvas><button id="closeMap">Close map</button></div>
 <div id="head" class="panel"><h1>RMDEC campus tour</h1><p>Kavaraipettai. Unofficial student project.</p></div>
 <nav id="side" class="panel shut"><input id="q" type="search" placeholder="Search blocks and grounds" aria-label="Search blocks and grounds"><div id="list"></div></nav>
 <div id="info" class="panel" hidden></div>
@@ -153,15 +161,15 @@ function diag(x1,y1,x2,y2){const dx=(x2-x1)*S,dz=(y2-y1)*S;box(Math.hypot(dx,dz)
 diag(1132,512,1180,468);diag(1132,556,1180,604);rect(1132,512,1180,558,0x44474a,.21);
 
 // courts: x1,y1,x2,y2,colour
-[[864,722,914,798,0x2e5d37],[920,722,970,798,0xe39a5c],[978,722,1028,798,0xe39a5c],[1077,732,1104,787,0xe39a5c],[1121,732,1148,787,0xe39a5c],
+const COURTS=[[864,722,914,798,0x2e5d37],[920,722,970,798,0xe39a5c],[978,722,1028,798,0xe39a5c],[1077,732,1104,787,0xe39a5c],[1121,732,1148,787,0xe39a5c],
 [793,858,823,922,0xe39a5c],[841,858,871,922,0xe39a5c],[884,858,925,922,0xe39a5c],[996,862,1045,891,0x4a68ad],[1064,862,1114,891,0x4a68ad],[1172,871,1189,915,0x4a68ad],
-[441,776,506,880,0x4a68ad],[517,776,582,880,0x4a68ad],[247,888,310,1008,0xe39a5c],[348,888,411,1008,0xe39a5c],[245,1023,310,1128,0xd9a06a]]
-.forEach(([a,b,c,d,col])=>{const W=0xffffff,i=4;rect(a,b,c,d,col,.1);const l=(p,q,r,s)=>rect(p,q,r,s,W,.24,.04);
+[441,776,506,880,0x4a68ad],[517,776,582,880,0x4a68ad],[247,888,310,1008,0xe39a5c],[348,888,411,1008,0xe39a5c],[245,1023,310,1128,0xd9a06a]];
+COURTS.forEach(([a,b,c,d,col])=>{const W=0xffffff,i=4;rect(a,b,c,d,col,.1);const l=(p,q,r,s)=>rect(p,q,r,s,W,.24,.04);
  l(a+i,b+i,c-i,b+i+1.5);l(a+i,d-i-1.5,c-i,d-i);l(a+i,b+i,a+i+1.5,d-i);l(c-i-1.5,b+i,c-i,d-i);l(a+i,(b+d)/2-1,c-i,(b+d)/2+1)});
 // cricket and athletics ground
-function oval(cx,cy,rx,ry,c,y){const g=new THREE.Shape();g.moveTo(-(rx-ry),-ry);g.lineTo(rx-ry,-ry);g.absarc(rx-ry,0,ry,-Math.PI/2,Math.PI/2);g.lineTo(-(rx-ry),ry);g.absarc(-(rx-ry),0,ry,Math.PI/2,Math.PI*1.5);
- const m=new THREE.Mesh(new THREE.ShapeGeometry(g,24),mat(c));m.rotation.x=-Math.PI/2;m.scale.set(S,S,1);m.position.set(X(cx),y,Z(cy));m.receiveShadow=true;scene.add(m)}
-oval(1388,513,140,82,0xf2c9a2,.05);oval(1388,513,126,69,0x79a84e,.09);
+function oval(cx,cy,rx,ry,c,y,tall){const g=new THREE.Shape();g.moveTo(-(rx-ry),-ry);g.lineTo(rx-ry,-ry);g.absarc(rx-ry,0,ry,-Math.PI/2,Math.PI/2);g.lineTo(-(rx-ry),ry);g.absarc(-(rx-ry),0,ry,Math.PI/2,Math.PI*1.5);
+ const m=new THREE.Mesh(new THREE.ShapeGeometry(g,24),mat(c));m.rotation.x=-Math.PI/2;if(tall)m.rotation.z=Math.PI/2;m.scale.set(S,S,1);m.position.set(X(cx),y,Z(cy));m.receiveShadow=true;scene.add(m)}
+oval(1388,513,140,82,0xf2c9a2,.05);oval(1388,513,126,69,0xb59470,.09);
 rect(1354,488,1422,506,0xd8a56c,.12);rect(1354,518,1422,537,0xd8a56c,.12);
 
 // buildings
@@ -174,6 +182,12 @@ BUILD.forEach(([f,c,parts])=>parts.forEach(([x1,y1,x2,y2])=>{const w=(x2-x1)*S,d
 // temple
 for(let i=0;i<5;i++)box(9-i*1.5,2,6-i,i%2?0xd9b36a:0xc98a5a,X(378),1+i*2,Z(748));
 box(14,3,9,0xe8e0cc,X(360),1.5,Z(760));solid.push([X(342),Z(728),X(396),Z(772)]);
+// neighbouring RMK side: bare grey shapes only, positions rough
+const RMK=[[430,150,500,250],[430,285,500,420],[430,455,520,560],[760,500,890,545],[740,20,820,110],[880,30,960,105],[1080,20,1190,95],[1240,30,1310,100]];
+RMK.forEach(([a,b,c,d])=>{box((c-a)*S,7,(d-b)*S,0xc4c6c2,X((a+c)/2),3.5,Z((b+d)/2));solid.push([X(a),Z(b),X(c),Z(d)])});
+const RMKG=[[560,200,690,290],[560,330,690,420]];
+RMKG.forEach(r=>rect(...r,0x9aa394,.1));
+oval(800,320,160,80,0xc9bda8,.05,true);oval(800,320,146,66,0xa9ad9b,.09,true);
 // main gate
 box(2,8,2,0xa8482f,X(1572),4,Z(272));box(2,8,2,0xa8482f,X(1572),4,Z(308));box(2.4,2,16,0xa8482f,X(1572),8,Z(290));
 // mini park
@@ -188,7 +202,7 @@ const spots=[[818,998]];
 rows.forEach(([x1,y1,x2,y2])=>{const nx=Math.max(1,Math.round((x2-x1)/31)),ny=Math.max(1,Math.round((y2-y1)/31));
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)spots.push([x1+(i+.5)*(x2-x1)/nx,y1+(j+.5)*(y2-y1)/ny])});
 const dummy=new THREE.Object3D();
-[[new THREE.CylinderGeometry(.4,.5,3),0x6b4a2f,1.5],[new THREE.SphereGeometry(4.2,8,6),0x3f7a3a,5.5]].forEach(([g,c,y])=>{const m=new THREE.InstancedMesh(g,mat(c),spots.length);
+[[new THREE.CylinderGeometry(.4,.5,5),0x6b4a2f,2.5],[new THREE.SphereGeometry(4.2,8,6),0x3f7a3a,7]].forEach(([g,c,y])=>{const m=new THREE.InstancedMesh(g,mat(c),spots.length);
  spots.forEach(([a,b],i)=>{dummy.position.set(X(a),y,Z(b));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)});m.castShadow=true;scene.add(m)});
 
 // labels like the map's markers
@@ -249,6 +263,48 @@ const inBox=(x,z,[a,b,c,d],m)=>x>a-m&&x<c+m&&z>b-m&&z<d+m;
 const water=CANAL.map(([a,b,c,d])=>[X(a),Z(b),X(c),Z(d)]);
 const bridge=x=>Math.abs(x-X(1045))<3.4||Math.abs(x-X(1183))<3.4;
 const blocked=(x,z)=>solid.some(r=>inBox(x,z,r,.8))||(water.some(r=>inBox(x,z,r,0))&&!bridge(x));
+
+// minimap: the flat campus is drawn once, in campus-map pixel coordinates
+const M={x:80,y:0,w:1520,h:1200},base=document.createElement('canvas');base.width=M.w;base.height=M.h;
+(()=>{const g=base.getContext('2d');g.translate(-M.x,-M.y);
+ const R=(c,a,b,x,y)=>{g.fillStyle=c;g.fillRect(a,b,x-a,y-b)};
+ R('#8fae72',M.x,M.y,M.x+M.w,M.y+M.h);
+ g.fillStyle='#5d8a48';for(const[a,b]of spots){g.beginPath();g.arc(a,b,12,0,7);g.fill()}
+ CANAL.forEach(r=>R('#4fbfe0',...r));
+ for(const[a,b,c,d,col]of COURTS)R('#'+col.toString(16).padStart(6,'0'),a,b,c,d);
+ g.fillStyle='#b59470';g.strokeStyle='#eecfa6';g.lineWidth=13;g.beginPath();g.ellipse(1388,513,133,76,0,0,7);g.fill();g.stroke();
+ g.strokeStyle='#e8e2cf';g.lineWidth=18;g.lineCap='square';
+ for(const[a,b,c,d]of[...ROADS,[1132,512,1180,468],[1132,556,1180,604],[1045,506,1183,506]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}
+ BUILD.forEach(([,,parts])=>parts.forEach(([a,b,c,d])=>{R('#6b5a4c',a+4,b+6,c+4,d+6);R('#d9a47c',a,b,c,d)}));
+ R('#c98a5a',364,734,392,766);
+ for(const r of RMK)R('#b9bcb8',...r);for(const r of RMKG)R('#9aa394',...r);
+ g.strokeStyle='#c9bda8';g.lineWidth=14;g.beginPath();g.ellipse(800,320,73,153,0,0,7);g.stroke()})();
+const mc=$('mini').firstElementChild,mg=mc.getContext('2d'),bc=$('bigc'),bg=bc.getContext('2d');bc.width=M.w;bc.height=M.h;
+// teleport waypoint, drawn as a diamond
+function pin(g,x,y,r){g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r*.7,y);g.lineTo(x,y+r);g.lineTo(x-r*.7,y);g.closePath();g.fillStyle='#38c6e8';g.fill();g.lineWidth=r*.22;g.strokeStyle='#fff';g.stroke()}
+function arrow(g,x,y,k){g.save();g.translate(x,y);g.rotate(-yaw);g.scale(k,k);
+ const fan=g.createRadialGradient(0,0,0,0,0,70);fan.addColorStop(0,'#fffc');fan.addColorStop(1,'#fff0');g.fillStyle=fan;g.beginPath();g.moveTo(0,0);g.arc(0,0,70,-Math.PI/2-.55,-Math.PI/2+.55);g.fill();
+ g.beginPath();g.moveTo(0,-22);g.lineTo(15,16);g.lineTo(0,8);g.lineTo(-15,16);g.closePath();g.fillStyle='#ffd34d';g.fill();g.lineWidth=4;g.strokeStyle='#3b4a5c';g.stroke();g.restore()}
+const here=()=>{const v=mode==='walk'?eye:target;return[v.x/S+840,v.z/S+640]};
+function drawMaps(){const[px,py]=here(),k=.9;
+ mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#8fae72';mg.fillRect(0,0,336,336);
+ mg.setTransform(k,0,0,k,168-px*k,168-py*k);mg.drawImage(base,M.x,M.y);
+ for(const p of P)if(p.g!=='d')pin(mg,p.x,p.y,13);
+ mg.setTransform(1,0,0,1,0,0);arrow(mg,168,168,1.1);
+ if($('big').hidden)return;
+ bg.setTransform(1,0,0,1,0,0);bg.drawImage(base,0,0);bg.translate(-M.x,-M.y);
+ bg.font='bold 17px system-ui';bg.textAlign='center';bg.lineJoin='round';
+ for(const p of P){pin(bg,p.x,p.y,13);bg.lineWidth=5;bg.strokeStyle='#1d2835';bg.strokeText(p.c,p.x,p.y+29);bg.fillStyle='#fff';bg.fillText(p.c,p.x,p.y+29)}
+ bg.font='bold 34px system-ui';bg.lineWidth=7;bg.strokeText('RMK side',660,110);bg.fillText('RMK side',660,110);
+ arrow(bg,px,py,1.3)}
+function openMap(v){$('big').hidden=!v;for(const k in keys)keys[k]=0;if(v){if(mode==='tour')setMode('orbit');$('closeMap').focus()}}
+$('mini').onclick=()=>openMap(true);$('closeMap').onclick=()=>openMap(false);
+addEventListener('keydown',e=>{if(e.target===$('q'))return;if(e.code==='KeyM')openMap($('big').hidden);if(e.code==='Escape')openMap(false)});
+bc.onclick=e=>{const r=bc.getBoundingClientRect(),x=M.x+(e.clientX-r.left)/r.width*M.w,y=M.y+(e.clientY-r.top)/r.height*M.h;
+ // a tap near a waypoint (within 22 screen pixels) picks that place
+ let best,bd=22*M.w/r.width;for(const p of P){const n=Math.hypot(p.x-x,p.y-y);if(n<bd){bd=n;best=p}}
+ openMap(false);setMode('walk');goal=null;
+ if(best)go(best);else{let a=x,b=y;if(blocked(X(a),Z(b)))[a,b]=roadPoint(x,y);eye.set(X(a),1.7,Z(b));pitch=.05}};
 const clock=new THREE.Clock();
 (function frame(){const dt=Math.min(clock.getDelta(),.05),walk=mode==='walk';
  if(walk){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
@@ -261,5 +317,5 @@ const clock=new THREE.Clock();
  // only nearby markers, so the view stays readable
  tags.forEach((t,i)=>t.visible=walk?t.position.distanceTo(cam.position)<90:(dist<330||P[i].g==='a'));
  scene.fog.near=walk?250:2000;scene.fog.far=walk?800:4000;
- renderer.render(scene,cam);requestAnimationFrame(frame)})();
+ renderer.render(scene,cam);drawMaps();requestAnimationFrame(frame)})();
 </script>
