@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>RMDEC campus tour</title>
-<meta name="claude:search" content="An unofficial 3D walkthrough of R.M.D. Engineering College, Kavaraipettai, laid out from the campus map. Orbit, walk at ground level, search blocks and grounds, or take a guided tour. Building heights and colours are estimates.">
+<meta name="claude:search" content="An unofficial 3D walkthrough of R.M.D. Engineering College, Kavaraipettai, laid out from the campus map. Pan the overview, walk with a follow camera, search blocks and grounds, or take a guided tour. Building heights and colours are estimates.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* layout: full-screen 3D; title top-left, search panel right (bottom sheet on phones), mode bar bottom */
@@ -25,6 +25,7 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 #list button{display:block;width:100%;text-align:left;border:0;padding:5px 8px}
 #list button:hover{background:#e8efe4;color:var(--ink)}
 #list b{display:inline-block;min-width:42px;font-size:12px;color:var(--leaf)}
+#fade{position:fixed;inset:0;background:#14261f;opacity:0;pointer-events:none}
 #bar{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}
 #info{left:max(12px,env(safe-area-inset-left,0px));bottom:70px;padding:10px 14px;max-width:300px}
 #stick{position:fixed;left:24px;bottom:130px;width:110px;height:110px;border-radius:50%;background:#fbfaf4aa;border:2px solid var(--leaf);touch-action:none}
@@ -48,6 +49,7 @@ button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:
 <div id="head" class="panel"><h1>RMDEC campus tour</h1><p>Kavaraipettai. Unofficial student project.</p></div>
 <nav id="side" class="panel shut"><input id="q" type="search" placeholder="Search blocks and grounds" aria-label="Search blocks and grounds"><div id="list"></div></nav>
 <div id="info" class="panel" hidden></div>
+<div id="fade"></div>
 <div id="stick" hidden><div id="knob"></div></div>
 <div id="bar">
 <button id="orbitBtn" aria-pressed="true">Overview</button>
@@ -62,7 +64,6 @@ const S=.4,X=px=>(px-840)*S,Z=py=>(py-640)*S;
 // buildings: [floors, wall colour, rectangles x1,y1,x2,y2]
 const BUILD=[
  [2,0xf1dfc0,[[1500,240,1545,272]]],                       // B1
- [4,0xf1dfc0,[[1226,240,1466,272]]],                       // B2
  [2,0xd9d5cc,[[1166,240,1208,272]]],                       // B3
  [2,0xf0d3b0,[[1060,243,1148,272]]],                       // B4
  [2,0xf0d3b0,[[912,222,1002,262]]],                        // B5
@@ -85,7 +86,7 @@ const BUILD=[
 // places: code, name, x, y, group
 const P=`Gate|Main gate|1550|290|a
 B1|Chairman block|1522|258|a
-B2|Main block|1346|258|a
+B2|Main block|1375|258|a
 B3|Workshop|1186|258|a
 B9|New block|1270|320|a
 B10A|AIML department|1105|465|a
@@ -179,6 +180,27 @@ BUILD.forEach(([f,c,parts])=>parts.forEach(([x1,y1,x2,y2])=>{const w=(x2-x1)*S,d
  for(let i=0;i<f;i++){const y=i*3.6+2;
   for(let u=-w/2+2;u<=w/2-2;u+=3.6){box(1.6,1.4,.2,0x35546b,x+u,y,z+d/2,false);box(1.6,1.4,.2,0x35546b,x+u,y,z-d/2,false)}
   for(let u=-d/2+2;u<=d/2-2;u+=3.6){box(.2,1.4,1.6,0x35546b,x+w/2,y,z+u,false);box(.2,1.4,1.6,0x35546b,x-w/2,y,z+u,false)}}}));
+// B2 main block: brown ground floor, cream upper floors, arched corridors, central entrance bay
+const arc=new THREE.CircleGeometry(1,16,0,Math.PI);
+function arch(x,y,z,w,h,back){box(w,h,.25,0x3d332c,x,y,z,false);const m=new THREE.Mesh(arc,mat(0x3d332c));m.scale.set(w/2,w/2,1);m.position.set(x,y+h/2,z+(back?-.14:.14));if(back)m.rotation.y=Math.PI;scene.add(m)}
+{const x=X(1346),z=Z(256),w=96,d=12.8;solid.push([X(1226),Z(240),X(1466),Z(272)],[x-6,z,x+6,z+d/2+2]);
+ box(w,3.8,d,0xb98e62,x,1.9,z);box(w,7.6,d,0xf6efd9,x,7.6,z);
+ for(const y of[3.8,7.6,11.4])box(w+.6,.35,d+.6,0xffffff,x,y,z);box(w,1,d,0xf6efd9,x,11.9,z);box(w+.5,.25,d+.5,0xffffff,x,12.5,z);
+ for(let u=-w/2+2.4;u<w/2-1;u+=4){if(Math.abs(u)<7)continue;for(let i=0;i<3;i++){arch(x+u,i*3.8+1.6,z+d/2,2.5,1.7);arch(x+u,i*3.8+1.6,z-d/2,2.5,1.7,true)}
+  box(.4,11.4,.5,0xffffff,x+u+2,5.7,z+d/2)}
+ box(12,11.2,2,0xfbf6e6,x,8.6,z+d/2+1);box(9,3,2,0xfbf6e6,x,15.2,z+d/2+1);box(10,.4,2.6,0xffffff,x,16.8,z+d/2+1);
+ box(12.6,.5,3,0x9a7350,x,3.3,z+d/2+1.2);box(5,3,.3,0x2b241f,x,1.5,z+d/2+2.05,false);for(const u of[-5.6,5.6])box(.8,3.2,.8,0x9a7350,x+u,1.6,z+d/2+2);
+ for(const y of[5.6,9.4,13.6])for(const u of[-2,2])arch(x+u,y,z+d/2+2,2,1.5)}
+
+// flat text panel used for signs
+function sign(lines,w,h,bg,fg,x,y,z,ry){const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);const g=c.getContext('2d');
+ if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+ lines.forEach((t,i)=>{let f=c.height/(lines.length+.6)*(i?.72:1);g.font=`bold ${f}px system-ui`;g.fillText(t,512,c.height*(i+.5)/lines.length,980)});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));m.position.set(x,y,z);m.rotation.y=ry||0;scene.add(m);return m}
+// RMD flower bed and flag in front of the main block
+rect(1286,274,1324,280,0x8c2f3a,.5,.8);sign(['RMD'],11,2,null,'#eef6dc',X(1305),.95,Z(277),0).rotation.x=-Math.PI/2;
+box(.2,14,.2,0xe8e8e8,X(1385),7,Z(277));[0xff9933,0xffffff,0x138808].forEach((c,i)=>box(3,.6,.1,c,X(1385)+1.6,13.6-i*.6,Z(277),false));
+
 // temple
 for(let i=0;i<5;i++)box(9-i*1.5,2,6-i,i%2?0xd9b36a:0xc98a5a,X(378),1+i*2,Z(748));
 box(14,3,9,0xe8e0cc,X(360),1.5,Z(760));solid.push([X(342),Z(728),X(396),Z(772)]);
@@ -188,22 +210,48 @@ RMK.forEach(([a,b,c,d])=>{box((c-a)*S,7,(d-b)*S,0xc4c6c2,X((a+c)/2),3.5,Z((b+d)/
 const RMKG=[[560,200,690,290],[560,330,690,420]];
 RMKG.forEach(r=>rect(...r,0x9aa394,.1));
 oval(800,320,160,80,0xc9bda8,.05,true);oval(800,320,146,66,0xa9ad9b,.09,true);
-// main gate
-box(2,8,2,0xa8482f,X(1572),4,Z(272));box(2,8,2,0xa8482f,X(1572),4,Z(308));box(2.4,2,16,0xa8482f,X(1572),8,Z(290));
+// main gate: dark granite, two arched openings and a solid centre, as photographed
+const GX=X(1578),GZ=Z(290),STONE=0x5b403c;
+rect(1556,262,1600,318,0x55585b,.36,.06);
+for(const u of[-13,-4.6,4.6,13]){box(2,8,1.6,STONE,GX,4,GZ+u);solid.push([GX-1,GZ+u-.8,GX+1,GZ+u+.8])}
+box(2.2,1.6,27.6,STONE,GX,8.8,GZ);box(2.6,.3,28.2,0x4a3330,GX,9.75,GZ);
+box(1,7,8,0x6d4c46,GX,3.5,GZ);solid.push([GX-.6,GZ-4,GX+.6,GZ+4]);box(.2,1.6,2.6,0xcfd8dc,GX+.6,2,GZ,false);box(1.6,.2,8,0x4a3330,GX+.4,3.4,GZ);
+for(const c of[-8.8,8.8]){ // arch curve, and gates swung open so walkers pass
+ for(let i=-3;i<=3;i++)box(1.8,.2+(i*i)*.13,1.02,STONE,GX,8-(.2+i*i*.13)/2,GZ+c+i*.98);
+ for(const k of[-1,1])box(3.4,3.4,.15,0x1c1c1e,GX-2.6,1.8,GZ+c+k*3.3)}
+// blue name board on the boundary wall
+box(.6,2,22,0xf2efe6,GX,1,GZ+26);box(.65,1.1,21,0xb98e62,GX,.8,GZ+26,false);solid.push([GX-.3,GZ+15,GX+.3,GZ+37]);
+for(const u of[-6,0,6])box(.2,5,.2,0x5b79a8,GX,3,GZ+26+u);box(.2,3.6,15,0x24418f,GX,6,GZ+26);
+sign(['R.M.D. ENGINEERING COLLEGE','(An Autonomous Institution)','Kavaraipettai'],14.6,3.4,'#24418f','#fff',GX+.12,6,GZ+26,Math.PI/2);
+// security room
+{const x=X(1558),z=Z(320);box(5,3.2,4,0xd09a52,x,1.6,z);box(1.2,2.3,.1,0x2b241f,x,1.15,z-2.03,false);
+ const r=new THREE.Mesh(new THREE.ConeGeometry(4.4,1.6,4),mat(0xb8735a));r.position.set(x,4,z);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r);
+ sign(['SECURITY ROOM'],2.6,.5,'#24418f','#fff',x-.6,2.8,z-2.06,Math.PI);solid.push([x-2.5,z-2,x+2.5,z+2])}
+// striped kerbs and red lamp posts along the gate road
+for(let px=1200,i=0;px<1550;px+=8,i++)for(const py of[280.5,299.5])if(px<1036||Math.abs(px-1183)>12)box(3.2,.45,.35,i%2?0xf1f0ea:0xd9a63a,X(px),.25,Z(py),false);
+for(let px=1215;px<1540;px+=62){box(.22,8,.22,0xb0462c,X(px),4,Z(302));box(.16,.16,2.2,0xb0462c,X(px),8,Z(302)-1);box(.5,.25,.8,0xdfe3e6,X(px),7.9,Z(302)-2.1,false)}
+// yellow college buses, empty and parked
+for(const[px,py]of[[1400,285],[1250,295.5]]){const x=X(px),z=Z(py);box(9,2.6,2.6,0xf2b417,x,2,z);box(8.2,1,2.66,0x26333d,x-.1,2.55,z,false);box(9.05,.2,2.65,0x8c2f1f,x,1.5,z,false);
+ for(const u of[-3,3])box(1.2,1.2,2.8,0x17181a,x+u,.6,z,false);solid.push([x-4.5,z-1.3,x+4.5,z+1.3])}
 // mini park
 rect(779,968,873,1030,0x5f9440,.12);
 
 // trees: rows given as rectangles on the map
-const rows=[[1238,142,1570,174],[1238,184,1570,214],[1008,222,1036,258],[1005,286,1036,310],[930,312,1032,332],[1062,304,1166,338],[1366,304,1456,336],[1505,304,1570,336],[1060,366,1166,400],
+const rows=[[1238,142,1570,174],[1238,184,1570,214],[1008,222,1036,258],[1005,286,1036,310],[930,312,1032,332],[1062,304,1166,338],[1505,304,1570,336],[1060,366,1166,400],
 [928,338,960,628],[996,366,1030,690],[1204,366,1570,396],[1204,366,1234,690],[1540,366,1570,690],[1204,656,1570,690],[108,594,966,626],[120,656,1040,690],
 [170,722,210,1134],[170,1138,488,1178],[414,722,692,762],[450,992,690,1030],[446,1046,486,1134],[706,728,752,826],[764,722,854,800],[712,838,754,1100],[762,952,776,1045],[760,1032,872,1046],[876,1010,930,1040],[764,1062,912,1100],
 [1058,712,1070,806],[1158,712,1172,806],[1070,794,1158,806],[1208,806,1570,830],[966,954,1232,982],[1208,838,1232,955],[1538,712,1566,800]];
 const spots=[[818,998]];
 rows.forEach(([x1,y1,x2,y2])=>{const nx=Math.max(1,Math.round((x2-x1)/31)),ny=Math.max(1,Math.round((y2-y1)/31));
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)spots.push([x1+(i+.5)*(x2-x1)/nx,y1+(j+.5)*(y2-y1)/ny])});
-const dummy=new THREE.Object3D();
-[[new THREE.CylinderGeometry(.4,.5,5),0x6b4a2f,2.5],[new THREE.SphereGeometry(4.2,8,6),0x3f7a3a,7]].forEach(([g,c,y])=>{const m=new THREE.InstancedMesh(g,mat(c),spots.length);
- spots.forEach(([a,b],i)=>{dummy.position.set(X(a),y,Z(b));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)});m.castShadow=true;scene.add(m)});
+for(let px=1470;px<1545;px+=21)spots.push([px,305,'a']);
+const dummy=new THREE.Object3D(),kind=([x,y,k],i)=>k||(y>280&&y<345&&x>1000?'a':i%9===4?'p':'b');
+function plant(geo,col,y,k){const l=spots.filter((t,i)=>kind(t,i)===k),m=new THREE.InstancedMesh(geo,mat(col),l.length);
+ l.forEach(([a,b],i)=>{dummy.position.set(X(a),y,Z(b));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)});m.castShadow=true;scene.add(m)}
+const trunk=new THREE.CylinderGeometry(.3,.45,5);for(const k of'abp')plant(trunk,0x6b4a2f,2.5,k);
+plant(new THREE.SphereGeometry(4.2,8,6),0x3f7a3a,7,'b');
+plant(new THREE.ConeGeometry(1.4,10,9),0x4c8a35,8,'a');
+[[3.8,5,5],[3,4.6,8],[2.1,4,11],[1.2,3.4,13.6]].forEach(([r,h,y])=>plant(new THREE.ConeGeometry(r,h,9),0x254f36,y,'p'));
 
 // labels like the map's markers
 const tags=P.map(p=>{const c=document.createElement('canvas');c.width=160;c.height=72;const x=c.getContext('2d');
@@ -213,7 +261,15 @@ const tags=P.map(p=>{const c=document.createElement('canvas');c.width=160;c.heig
  s.scale.set(.048,.0216,1);s.position.set(X(p.x),p.g==='d'?4:19,Z(p.y));scene.add(s);return s});
 
 const $=id=>document.getElementById(id);
-let mode='orbit',yaw=.0,pitch=.85,dist=520,tourT=null,goal=null;
+// walk marker: a floating diamond instead of a character
+const hero=new THREE.Group();{const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.34),new THREE.MeshBasicMaterial({color:0x38c6e8}));gem.scale.y=1.5;gem.position.y=.9;
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.45,.6,24),new THREE.MeshBasicMaterial({color:0xffffff}));ring.rotation.x=-Math.PI/2;ring.position.y=.45;
+ const tip=new THREE.Mesh(new THREE.ConeGeometry(.18,.4,8),new THREE.MeshBasicMaterial({color:0xffd34d}));tip.rotation.x=-Math.PI/2;tip.position.set(0,.45,-.85);
+ hero.add(gem,ring,tip)}hero.visible=false;scene.add(hero);
+let camD=8,camNow=8,sy=0,sp=.25,snap=true;
+// short fade on every jump, so the view never flies across the campus
+const fade=()=>{snap=true;$('fade').animate([{opacity:1},{opacity:0}],{duration:350,easing:'ease-in'})};
+let mode='orbit',yaw=.0,pitch=.85,dist=520,tourT=null;
 const home={t:new THREE.Vector3(innerWidth>640?30:0,0,5),d:520,pitch:.85,yaw:0};
 const target=home.t.clone(),eye=new THREE.Vector3(),keys={},joy={x:0,y:0};
 function info(p){const el=$('info');el.hidden=!p;if(!p)return;el.textContent='';
@@ -221,12 +277,12 @@ function info(p){const el=$('info');el.hidden=!p;if(!p)return;el.textContent='';
 function setMode(m){mode=m;clearTimeout(tourT);
  for(const k of['orbit','walk','tour'])$(k+'Btn').setAttribute('aria-pressed',k===m);
  $('stick').hidden=!(m==='walk'&&matchMedia('(pointer:coarse)').matches);
- info(m==='walk'?'Drag to look around. Move with WASD, arrow keys or the joystick. Hold Shift to run.':'')}
+ info(m==='walk'?'Move with WASD, arrow keys or the joystick. Drag to turn the camera, scroll to zoom, Shift to run.':m==='orbit'?'':'')}
 // nearest point on any road, so walkers start on open ground
 function roadPoint(px,py){let best,bd=1e9;for(const[a,b,c,d]of ROADS){const x=Math.min(c,Math.max(a,px)),y=Math.min(d,Math.max(b,py)),n=Math.hypot(x-px,y-py);if(n<bd){bd=n;best=[x,y]}}return best}
 function go(p){
- if(mode==='walk'){const[a,b]=roadPoint(p.x,p.y);eye.set(X(a),1.7,Z(b));yaw=Math.atan2(a-p.x,b-p.y);pitch=.08}
- else{const t=new THREE.Vector3(X(p.x),3,Z(p.y));goal={t,d:p.c==='PG1'||p.c==='PG2'?220:130,pitch:.7,yaw:0}}
+ if(mode==='walk'){const[a,b]=roadPoint(p.x,p.y);eye.set(X(a),1.7,Z(b));yaw=Math.atan2(a-p.x,b-p.y);pitch=.25;fade()}
+ else{const t=new THREE.Vector3(X(p.x),3,Z(p.y));target.copy(t);dist=p.c==='PG1'||p.c==='PG2'?220:130;pitch=.75;yaw=0;fade()}
  info(p)}
 function list(){const q=$('q').value.trim().toLowerCase(),el=$('list');el.textContent='';
  for(const g in GROUPS){const m=P.filter(p=>p.g===g&&(p.c+' '+p.n).toLowerCase().includes(q));if(!m.length)continue;
@@ -238,19 +294,25 @@ const shut=v=>{$('side').classList.toggle('shut',v);$('placesBtn').setAttribute(
 $('q').oninput=list;list();
 const TOUR=['Gate','B1','B2','B3','B10A','B10B','B12A','PG1','B14','PG7','B16','B19','B18'].map(c=>P.find(p=>p.c===c));
 function tour(i){go(TOUR[i]);tourT=setTimeout(()=>tour((i+1)%TOUR.length),4500)}
-$('orbitBtn').onclick=()=>{setMode('orbit');goal={...home}};
-$('walkBtn').onclick=()=>{setMode('walk');goal=null;eye.set(X(1556),1.7,Z(290));yaw=Math.PI/2;pitch=.05};
+$('orbitBtn').onclick=()=>{setMode('orbit');target.copy(home.t);dist=home.d;pitch=home.pitch;yaw=0;fade()};
+$('walkBtn').onclick=()=>{setMode('walk');eye.set(X(1552),1.7,Z(284));yaw=Math.PI/2;pitch=.22;fade()};
 $('tourBtn').onclick=()=>{setMode('tour');tour(0)};
 $('placesBtn').onclick=()=>shut(!$('side').classList.contains('shut'));
 
 const cv=renderer.domElement,ptr=new Map();let pinch=0;
 const clamp=THREE.MathUtils.clamp,zoom=k=>dist=clamp(dist*k,40,1100);
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);goal=null;if(mode==='tour')setMode('orbit')};
+const zoomWalk=k=>camD=clamp(camD*k,3,18);
+function pan(dx,dy){const u=2*dist*Math.max(1,.9/cam.aspect)*Math.tan(cam.fov*Math.PI/360)/innerHeight,f=dy*u/Math.sin(pitch);
+ target.x=clamp(target.x-Math.cos(yaw)*dx*u-Math.sin(yaw)*f,-320,310);target.z=clamp(target.z+Math.sin(yaw)*dx*u-Math.cos(yaw)*f,-260,230)}
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(mode==='tour')setMode('orbit')};
 cv.onpointermove=e=>{const q=ptr.get(e.pointerId);if(!q)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY;
- if(ptr.size===2){const[a,b]=[...ptr.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&mode!=='walk')zoom(pinch/n);pinch=n;return}
- yaw-=dx*.005;pitch=mode==='walk'?clamp(pitch+dy*.004,-1.2,1.2):clamp(pitch+dy*.004,.12,1.5)};
+ if(ptr.size===2){const[a,b]=[...ptr.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)(mode==='walk'?zoomWalk:zoom)(pinch/n);pinch=n;return}
+ if(mode==='walk'){yaw-=dx*.004;pitch=clamp(pitch+dy*.003,-.05,1.1)}
+ else if(e.buttons&2)yaw-=dx*.004;
+ else pan(dx,dy)};
 cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};
-cv.onwheel=e=>{e.preventDefault();goal=null;if(mode!=='walk')zoom(1+Math.sign(e.deltaY)*.09)};
+cv.onwheel=e=>{e.preventDefault();(mode==='walk'?zoomWalk:zoom)(1+Math.sign(e.deltaY)*.09)};
 addEventListener('keydown',e=>{if(e.target===$('q'))return;keys[e.code]=1;if(mode==='walk'&&e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 const st=$('stick'),kn=$('knob');
@@ -303,17 +365,26 @@ addEventListener('keydown',e=>{if(e.target===$('q'))return;if(e.code==='KeyM')op
 bc.onclick=e=>{const r=bc.getBoundingClientRect(),x=M.x+(e.clientX-r.left)/r.width*M.w,y=M.y+(e.clientY-r.top)/r.height*M.h;
  // a tap near a waypoint (within 22 screen pixels) picks that place
  let best,bd=22*M.w/r.width;for(const p of P){const n=Math.hypot(p.x-x,p.y-y);if(n<bd){bd=n;best=p}}
- openMap(false);setMode('walk');goal=null;
- if(best)go(best);else{let a=x,b=y;if(blocked(X(a),Z(b)))[a,b]=roadPoint(x,y);eye.set(X(a),1.7,Z(b));pitch=.05}};
+ openMap(false);setMode('walk');
+ if(best)go(best);else{let a=x,b=y;if(blocked(X(a),Z(b)))[a,b]=roadPoint(x,y);eye.set(X(a),1.7,Z(b));pitch=.25;fade()}};
 const clock=new THREE.Clock();
 (function frame(){const dt=Math.min(clock.getDelta(),.05),walk=mode==='walk';
  if(walk){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
   const v=(keys.ShiftLeft||keys.ShiftRight?30:13)*dt,nx=eye.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,nz=eye.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
   if(!blocked(nx,eye.z))eye.x=nx;if(!blocked(eye.x,nz))eye.z=nz;
-  cam.position.copy(eye);cam.rotation.set(pitch,yaw,0,'YXZ')}
- else{if(goal){const k=1-Math.exp(-3*dt);target.lerp(goal.t,k);dist+=(goal.d-dist)*k;pitch+=(goal.pitch-pitch)*k;yaw+=(goal.yaw-yaw)*k}
+  if(Math.hypot(f,s)>.1)hero.rotation.y=yaw-Math.atan2(s,f);else if(snap)hero.rotation.y=yaw;
+  hero.position.set(eye.x,0,eye.z);
+  // gentle smoothing, and the camera pulls in before it would enter a wall
+  if(snap){sy=yaw;sp=pitch}else{const k=1-Math.exp(-22*dt);sy+=(yaw-sy)*k;sp+=(pitch-sp)*k}
+  const dirx=Math.sin(sy)*Math.cos(sp),dirz=Math.cos(sy)*Math.cos(sp);let free=camD;
+  for(let t=.5;t<=camD;t+=.25)if(solid.some(r=>inBox(eye.x+dirx*t,eye.z+dirz*t,r,.4))){free=Math.max(.6,t-.5);break}
+  camNow=snap||free<camNow?free:camNow+(free-camNow)*(1-Math.exp(-4*dt));
+  cam.position.set(eye.x+dirx*camNow,1.5+Math.sin(sp)*camNow,eye.z+dirz*camNow);cam.position.y=Math.max(.6,cam.position.y);
+  cam.lookAt(eye.x,1.5,eye.z);snap=false}
+ else{if(mode!=='walk'){const turn=(keys.KeyQ?1:0)-(keys.KeyE?1:0);yaw+=turn*dt}
   const d=dist*Math.max(1,.9/cam.aspect);
   cam.position.set(target.x+d*Math.cos(pitch)*Math.sin(yaw),target.y+d*Math.sin(pitch),target.z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(target)}
+ hero.visible=walk;
  // only nearby markers, so the view stays readable
  tags.forEach((t,i)=>t.visible=walk?t.position.distanceTo(cam.position)<90:(dist<330||P[i].g==='a'));
  scene.fog.near=walk?250:2000;scene.fog.far=walk?800:4000;
