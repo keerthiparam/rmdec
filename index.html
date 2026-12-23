@@ -1,0 +1,265 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>RMDEC campus tour</title>
+<meta name="claude:search" content="An unofficial 3D walkthrough of R.M.D. Engineering College, Kavaraipettai, laid out from the campus map. Orbit, walk at ground level, search blocks and grounds, or take a guided tour. Building heights and colours are estimates.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D; title top-left, search panel right (bottom sheet on phones), mode bar bottom */
+:root{--ink:#14261f;--paper:#fbfaf4;--leaf:#1f6b4a;--brick:#a8482f;--line:#d5ddd2;color-scheme:light}
+html,body{height:100%;overflow:hidden}
+body{background:#bfdcea;color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+.panel{position:fixed;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px #0002}
+#head{top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));padding:10px 14px;max-width:min(330px,60vw)}
+h1{margin:0;font-size:18px;color:var(--leaf)}
+#head p{margin:2px 0 0;font-size:12px}
+#side{top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:250px;max-height:calc(100% - 100px);display:flex;flex-direction:column;overflow:hidden}
+#q{margin:8px;padding:7px 9px;font:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+#list{overflow:auto;padding:0 6px 6px;min-height:0}
+#list h2{margin:8px 6px 2px;font-size:12px;color:var(--brick)}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer}
+button:focus-visible,#q:focus-visible{outline:3px solid var(--brick);outline-offset:1px}
+button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+#list button{display:block;width:100%;text-align:left;border:0;padding:5px 8px}
+#list button:hover{background:#e8efe4;color:var(--ink)}
+#list b{display:inline-block;min-width:42px;font-size:12px;color:var(--leaf)}
+#bar{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+#info{left:max(12px,env(safe-area-inset-left,0px));bottom:70px;padding:10px 14px;max-width:300px}
+#stick{position:fixed;left:24px;bottom:130px;width:110px;height:110px;border-radius:50%;background:#fbfaf4aa;border:2px solid var(--leaf);touch-action:none}
+#knob{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:var(--leaf)}
+@media(max-width:640px){
+#side{top:auto;left:12px;right:12px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-height:50%}
+#side.shut{display:none}
+#head{max-width:calc(100% - 24px)}
+#info{bottom:auto;top:100px}
+}
+@media(min-width:641px){#placesBtn{display:none}}
+</style>
+<div id="head" class="panel"><h1>RMDEC campus tour</h1><p>Kavaraipettai. Unofficial student project.</p></div>
+<nav id="side" class="panel shut"><input id="q" type="search" placeholder="Search blocks and grounds" aria-label="Search blocks and grounds"><div id="list"></div></nav>
+<div id="info" class="panel" hidden></div>
+<div id="stick" hidden><div id="knob"></div></div>
+<div id="bar">
+<button id="orbitBtn" aria-pressed="true">Overview</button>
+<button id="walkBtn" aria-pressed="false">Walk</button>
+<button id="tourBtn" aria-pressed="false">Guided tour</button>
+<button id="placesBtn" aria-pressed="false">Places</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// All positions are pixel coordinates on the college's campus map image; S converts them to metres.
+const S=.4,X=px=>(px-840)*S,Z=py=>(py-640)*S;
+// buildings: [floors, wall colour, rectangles x1,y1,x2,y2]
+const BUILD=[
+ [2,0xf1dfc0,[[1500,240,1545,272]]],                       // B1
+ [4,0xf1dfc0,[[1226,240,1466,272]]],                       // B2
+ [2,0xd9d5cc,[[1166,240,1208,272]]],                       // B3
+ [2,0xf0d3b0,[[1060,243,1148,272]]],                       // B4
+ [2,0xf0d3b0,[[912,222,1002,262]]],                        // B5
+ [2,0xf0d3b0,[[1060,162,1143,192]]],                       // B6
+ [1,0xe6e0d0,[[1167,159,1205,192]]],                       // B7
+ [1,0xc9ccc9,[[1465,310,1492,332]]],                       // B8
+ [3,0xdfe3c4,[[1196,308,1342,333]]],                       // B9
+ [4,0xf4e6cc,[[1066,428,1094,508],[1094,463,1130,508],[1108,428,1130,463]]],   // B10A
+ [4,0xf4e6cc,[[1078,512,1118,592]]],                       // B10B
+ [4,0xf4e6cc,[[1068,598,1094,674],[1108,598,1132,674],[1094,598,1108,613]]],   // B10C
+ [2,0xdfe6ea,[[1498,762,1533,793]]],                       // B11
+ [4,0xf1dfc0,[[1214,713,1465,732],[1214,752,1465,788],[1214,732,1246,752],[1445,732,1465,752]]], // B12
+ [4,0xead3d0,[[963,836,1151,860],[963,894,1151,920],[963,860,988,894],[1126,860,1151,894]]],     // B14
+ [4,0xead3d0,[[1158,838,1202,858],[1158,924,1202,944],[1158,858,1169,924],[1192,858,1202,924]]], // B13
+ [1,0xd9d5cc,[[878,972,915,1003]]],                        // B15
+ [2,0xf0d3b0,[[630,808,686,965]]],                         // B16
+ [2,0xe6e0d0,[[443,915,560,956]]],                         // B17
+ [4,0xf0ccd2,[[243,815,400,872]]]                          // B19
+];
+// places: code, name, x, y, group
+const P=`Gate|Main gate|1550|290|a
+B1|Chairman block|1522|258|a
+B2|Main block|1346|258|a
+B3|Workshop|1186|258|a
+B9|New block|1270|320|a
+B10A|AIML department|1105|465|a
+B10B|ECE department I|1098|550|a
+B10C|ECE department II|1100|636|a
+B12A|Central library|1345|725|a
+B12B|Computer centres|1272|725|a
+B12C|CSE department|1412|725|a
+B12D|IT department|1308|770|a
+B12E|CSBS department|1380|770|a
+B4A|Annexure block|1100|258|a
+B4B|Kitchen block I|1070|258|b
+B4C|Dining block I|1134|258|b
+B5|Dining block II|957|242|b
+B6|Kitchen block II|1100|178|b
+B16|Dining block III|658|886|b
+B14|Boys hostel I|1057|848|b
+B13|Boys hostel II|1180|848|b
+B19|Girls hostel|320|842|b
+B7|Workers quarters I|1186|178|c
+B17|Workers quarters II|500|936|c
+B8|Power house|1478|320|c
+B11|Bank|1515|778|c
+B15|Stores|896|988|c
+B18|Temple|370|742|c
+P|Mini park|818|995|c
+PG1|Cricket ground|1384|510|d
+PG2|Athletics ground|1275|566|d
+PG3|Volleyball court I|1134|762|d
+PG4|Volleyball court II|1090|762|d
+PG5|Basketball court|1001|760|d
+PG6|Tennis court I|947|760|d
+PG7|Futsal court|888|760|d
+PG8|Badminton court I|1180|890|d
+PG9|Badminton court II|1090|877|d
+PG10|Badminton court III|1020|877|d
+PG11|Tennis court II|903|890|d
+PG12|Volleyball court III|854|890|d
+PG13|Volleyball court IV|807|890|d
+PG14|Badminton court IV|549|828|d
+PG15|Badminton court V|473|828|d
+PG16|Volleyball court V|278|945|d
+PG17|Volleyball court VI|379|945|d
+PG18|Ball badminton court|278|1078|d`.split('\n').map(l=>{const[c,n,x,y,g]=l.split('|');return{c,n,x:+x,y:+y,g}});
+const GROUPS={a:'Academic and office',b:'Dining and hostels',c:'Services',d:'Grounds and courts'};
+// road centre lines x1,y1,x2,y2
+const ROADS=[[1045,138,1045,819],[1045,209,1222,209],[1006,270,1045,270],[1045,290,1575,290],[1183,290,1183,819],[136,700,1575,700],[337,700,337,770],[1482,700,1482,800],[762,819,1183,819],[944,819,944,1117],[759,940,944,940]];
+// canal x1,y1,x2,y2
+const CANAL=[[970,338,1575,359],[970,338,993,655],[108,629,993,655]];
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfdcea);scene.fog=new THREE.Fog(0xbfdcea);
+const cam=new THREE.PerspectiveCamera(55,1,.5,3000);
+const resize=()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b7a55,.75));
+const sun=new THREE.DirectionalLight(0xfff0d0,.65);sun.position.set(180,320,160);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-340,right:340,top:340,bottom:-340,far:900});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;scene.add(sun);
+const mats={},mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const cube=new THREE.BoxGeometry(1,1,1);
+function box(w,h,d,c,x,y,z,shade=true){const m=new THREE.Mesh(cube,mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=shade;m.receiveShadow=true;scene.add(m);return m}
+const rect=(x1,y1,x2,y2,c,y,h=.2)=>box((x2-x1)*S,h,(y2-y1)*S,c,X((x1+x2)/2),y,Z((y1+y2)/2),false);
+
+rect(-700,-500,2400,1800,0x94b56c,-.3);
+CANAL.forEach(([a,b,c,d])=>rect(a,b,c,d,0x2fb4dc,0));
+ROADS.forEach(([a,b,c,d],i)=>{const v=a===c,y=.25+i*.004;
+ rect(v?a-9:a,v?b:b-9,v?a+9:c,v?d:b+9,0x44474a,y);
+ for(let t=(v?b:a)+12;t<(v?d:c)-6;t+=24)rect(v?a-1:t,v?t:b-1,v?a+1:t+10,v?t+10:b+1,0xf4f4ee,y+.12,.04)});
+rect(1045,500,1183,512,0x44474a,.2);
+function diag(x1,y1,x2,y2){const dx=(x2-x1)*S,dz=(y2-y1)*S;box(Math.hypot(dx,dz),.2,6,0x44474a,X((x1+x2)/2),.22,Z((y1+y2)/2),false).rotation.y=-Math.atan2(dz,dx)}
+diag(1132,512,1180,468);diag(1132,556,1180,604);rect(1132,512,1180,558,0x44474a,.21);
+
+// courts: x1,y1,x2,y2,colour
+[[864,722,914,798,0x2e5d37],[920,722,970,798,0xe39a5c],[978,722,1028,798,0xe39a5c],[1077,732,1104,787,0xe39a5c],[1121,732,1148,787,0xe39a5c],
+[793,858,823,922,0xe39a5c],[841,858,871,922,0xe39a5c],[884,858,925,922,0xe39a5c],[996,862,1045,891,0x4a68ad],[1064,862,1114,891,0x4a68ad],[1172,871,1189,915,0x4a68ad],
+[441,776,506,880,0x4a68ad],[517,776,582,880,0x4a68ad],[247,888,310,1008,0xe39a5c],[348,888,411,1008,0xe39a5c],[245,1023,310,1128,0xd9a06a]]
+.forEach(([a,b,c,d,col])=>{const W=0xffffff,i=4;rect(a,b,c,d,col,.1);const l=(p,q,r,s)=>rect(p,q,r,s,W,.24,.04);
+ l(a+i,b+i,c-i,b+i+1.5);l(a+i,d-i-1.5,c-i,d-i);l(a+i,b+i,a+i+1.5,d-i);l(c-i-1.5,b+i,c-i,d-i);l(a+i,(b+d)/2-1,c-i,(b+d)/2+1)});
+// cricket and athletics ground
+function oval(cx,cy,rx,ry,c,y){const g=new THREE.Shape();g.moveTo(-(rx-ry),-ry);g.lineTo(rx-ry,-ry);g.absarc(rx-ry,0,ry,-Math.PI/2,Math.PI/2);g.lineTo(-(rx-ry),ry);g.absarc(-(rx-ry),0,ry,Math.PI/2,Math.PI*1.5);
+ const m=new THREE.Mesh(new THREE.ShapeGeometry(g,24),mat(c));m.rotation.x=-Math.PI/2;m.scale.set(S,S,1);m.position.set(X(cx),y,Z(cy));m.receiveShadow=true;scene.add(m)}
+oval(1388,513,140,82,0xf2c9a2,.05);oval(1388,513,126,69,0x79a84e,.09);
+rect(1354,488,1422,506,0xd8a56c,.12);rect(1354,518,1422,537,0xd8a56c,.12);
+
+// buildings
+const solid=[];
+BUILD.forEach(([f,c,parts])=>parts.forEach(([x1,y1,x2,y2])=>{const w=(x2-x1)*S,d=(y2-y1)*S,x=X((x1+x2)/2),z=Z((y1+y2)/2),h=f*3.6;
+ solid.push([X(x1),Z(y1),X(x2),Z(y2)]);box(w,h,d,c,x,h/2,z);box(w+.8,1,d+.8,0xc4694b,x,h+.5,z);
+ for(let i=0;i<f;i++){const y=i*3.6+2;
+  for(let u=-w/2+2;u<=w/2-2;u+=3.6){box(1.6,1.4,.2,0x35546b,x+u,y,z+d/2,false);box(1.6,1.4,.2,0x35546b,x+u,y,z-d/2,false)}
+  for(let u=-d/2+2;u<=d/2-2;u+=3.6){box(.2,1.4,1.6,0x35546b,x+w/2,y,z+u,false);box(.2,1.4,1.6,0x35546b,x-w/2,y,z+u,false)}}}));
+// temple
+for(let i=0;i<5;i++)box(9-i*1.5,2,6-i,i%2?0xd9b36a:0xc98a5a,X(378),1+i*2,Z(748));
+box(14,3,9,0xe8e0cc,X(360),1.5,Z(760));solid.push([X(342),Z(728),X(396),Z(772)]);
+// main gate
+box(2,8,2,0xa8482f,X(1572),4,Z(272));box(2,8,2,0xa8482f,X(1572),4,Z(308));box(2.4,2,16,0xa8482f,X(1572),8,Z(290));
+// mini park
+rect(779,968,873,1030,0x5f9440,.12);
+
+// trees: rows given as rectangles on the map
+const rows=[[1238,142,1570,174],[1238,184,1570,214],[1008,222,1036,258],[1005,286,1036,310],[930,312,1032,332],[1062,304,1166,338],[1366,304,1456,336],[1505,304,1570,336],[1060,366,1166,400],
+[928,338,960,628],[996,366,1030,690],[1204,366,1570,396],[1204,366,1234,690],[1540,366,1570,690],[1204,656,1570,690],[108,594,966,626],[120,656,1040,690],
+[170,722,210,1134],[170,1138,488,1178],[414,722,692,762],[450,992,690,1030],[446,1046,486,1134],[706,728,752,826],[764,722,854,800],[712,838,754,1100],[762,952,776,1045],[760,1032,872,1046],[876,1010,930,1040],[764,1062,912,1100],
+[1058,712,1070,806],[1158,712,1172,806],[1070,794,1158,806],[1208,806,1570,830],[966,954,1232,982],[1208,838,1232,955],[1538,712,1566,800]];
+const spots=[[818,998]];
+rows.forEach(([x1,y1,x2,y2])=>{const nx=Math.max(1,Math.round((x2-x1)/31)),ny=Math.max(1,Math.round((y2-y1)/31));
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)spots.push([x1+(i+.5)*(x2-x1)/nx,y1+(j+.5)*(y2-y1)/ny])});
+const dummy=new THREE.Object3D();
+[[new THREE.CylinderGeometry(.4,.5,3),0x6b4a2f,1.5],[new THREE.SphereGeometry(4.2,8,6),0x3f7a3a,5.5]].forEach(([g,c,y])=>{const m=new THREE.InstancedMesh(g,mat(c),spots.length);
+ spots.forEach(([a,b],i)=>{dummy.position.set(X(a),y,Z(b));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)});m.castShadow=true;scene.add(m)});
+
+// labels like the map's markers
+const tags=P.map(p=>{const c=document.createElement('canvas');c.width=160;c.height=72;const x=c.getContext('2d');
+ x.font='bold 40px system-ui';const w=x.measureText(p.c).width+30;x.fillStyle='#fff';x.strokeStyle='#a8482f';x.lineWidth=6;
+ x.fillRect(80-w/2,6,w,58);x.strokeRect(80-w/2,6,w,58);x.fillStyle='#14261f';x.textAlign='center';x.textBaseline='middle';x.fillText(p.c,80,37);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),sizeAttenuation:false,depthTest:false}));
+ s.scale.set(.048,.0216,1);s.position.set(X(p.x),p.g==='d'?4:19,Z(p.y));scene.add(s);return s});
+
+const $=id=>document.getElementById(id);
+let mode='orbit',yaw=.0,pitch=.85,dist=520,tourT=null,goal=null;
+const home={t:new THREE.Vector3(innerWidth>640?30:0,0,5),d:520,pitch:.85,yaw:0};
+const target=home.t.clone(),eye=new THREE.Vector3(),keys={},joy={x:0,y:0};
+function info(p){const el=$('info');el.hidden=!p;if(!p)return;el.textContent='';
+ if(typeof p==='string'){el.textContent=p;return}const b=document.createElement('b');b.textContent=p.c+' · '+p.n;el.append(b)}
+function setMode(m){mode=m;clearTimeout(tourT);
+ for(const k of['orbit','walk','tour'])$(k+'Btn').setAttribute('aria-pressed',k===m);
+ $('stick').hidden=!(m==='walk'&&matchMedia('(pointer:coarse)').matches);
+ info(m==='walk'?'Drag to look around. Move with WASD, arrow keys or the joystick. Hold Shift to run.':'')}
+// nearest point on any road, so walkers start on open ground
+function roadPoint(px,py){let best,bd=1e9;for(const[a,b,c,d]of ROADS){const x=Math.min(c,Math.max(a,px)),y=Math.min(d,Math.max(b,py)),n=Math.hypot(x-px,y-py);if(n<bd){bd=n;best=[x,y]}}return best}
+function go(p){
+ if(mode==='walk'){const[a,b]=roadPoint(p.x,p.y);eye.set(X(a),1.7,Z(b));yaw=Math.atan2(a-p.x,b-p.y);pitch=.08}
+ else{const t=new THREE.Vector3(X(p.x),3,Z(p.y));goal={t,d:p.c==='PG1'||p.c==='PG2'?220:130,pitch:.7,yaw:0}}
+ info(p)}
+function list(){const q=$('q').value.trim().toLowerCase(),el=$('list');el.textContent='';
+ for(const g in GROUPS){const m=P.filter(p=>p.g===g&&(p.c+' '+p.n).toLowerCase().includes(q));if(!m.length)continue;
+  const h=document.createElement('h2');h.textContent=GROUPS[g];el.append(h);
+  for(const p of m){const b=document.createElement('button'),c=document.createElement('b');c.textContent=p.c;b.append(c,p.n);
+   b.onclick=()=>{if(mode==='tour')setMode('orbit');go(p);shut(true)};el.append(b)}}
+ if(!el.firstChild)el.textContent='No place matches that. Try "library" or "hostel".'}
+const shut=v=>{$('side').classList.toggle('shut',v);$('placesBtn').setAttribute('aria-pressed',!v)};
+$('q').oninput=list;list();
+const TOUR=['Gate','B1','B2','B3','B10A','B10B','B12A','PG1','B14','PG7','B16','B19','B18'].map(c=>P.find(p=>p.c===c));
+function tour(i){go(TOUR[i]);tourT=setTimeout(()=>tour((i+1)%TOUR.length),4500)}
+$('orbitBtn').onclick=()=>{setMode('orbit');goal={...home}};
+$('walkBtn').onclick=()=>{setMode('walk');goal=null;eye.set(X(1556),1.7,Z(290));yaw=Math.PI/2;pitch=.05};
+$('tourBtn').onclick=()=>{setMode('tour');tour(0)};
+$('placesBtn').onclick=()=>shut(!$('side').classList.contains('shut'));
+
+const cv=renderer.domElement,ptr=new Map();let pinch=0;
+const clamp=THREE.MathUtils.clamp,zoom=k=>dist=clamp(dist*k,40,1100);
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);goal=null;if(mode==='tour')setMode('orbit')};
+cv.onpointermove=e=>{const q=ptr.get(e.pointerId);if(!q)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY;
+ if(ptr.size===2){const[a,b]=[...ptr.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&mode!=='walk')zoom(pinch/n);pinch=n;return}
+ yaw-=dx*.005;pitch=mode==='walk'?clamp(pitch+dy*.004,-1.2,1.2):clamp(pitch+dy*.004,.12,1.5)};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};
+cv.onwheel=e=>{e.preventDefault();goal=null;if(mode!=='walk')zoom(1+Math.sign(e.deltaY)*.09)};
+addEventListener('keydown',e=>{if(e.target===$('q'))return;keys[e.code]=1;if(mode==='walk'&&e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+const st=$('stick'),kn=$('knob');
+function stick(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-55)/45,y=(e.clientY-r.top-55)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;kn.style.transform=`translate(${x*35}px,${y*35}px)`}
+st.onpointerdown=e=>{st.setPointerCapture(e.pointerId);stick(e)};st.onpointermove=e=>{if(st.hasPointerCapture(e.pointerId))stick(e)};
+st.onpointerup=st.onpointercancel=()=>{joy.x=joy.y=0;kn.style.transform=''};
+
+// walls and water stop walkers; roads act as bridges
+const inBox=(x,z,[a,b,c,d],m)=>x>a-m&&x<c+m&&z>b-m&&z<d+m;
+const water=CANAL.map(([a,b,c,d])=>[X(a),Z(b),X(c),Z(d)]);
+const bridge=x=>Math.abs(x-X(1045))<3.4||Math.abs(x-X(1183))<3.4;
+const blocked=(x,z)=>solid.some(r=>inBox(x,z,r,.8))||(water.some(r=>inBox(x,z,r,0))&&!bridge(x));
+const clock=new THREE.Clock();
+(function frame(){const dt=Math.min(clock.getDelta(),.05),walk=mode==='walk';
+ if(walk){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
+  const v=(keys.ShiftLeft||keys.ShiftRight?30:13)*dt,nx=eye.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,nz=eye.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+  if(!blocked(nx,eye.z))eye.x=nx;if(!blocked(eye.x,nz))eye.z=nz;
+  cam.position.copy(eye);cam.rotation.set(pitch,yaw,0,'YXZ')}
+ else{if(goal){const k=1-Math.exp(-3*dt);target.lerp(goal.t,k);dist+=(goal.d-dist)*k;pitch+=(goal.pitch-pitch)*k;yaw+=(goal.yaw-yaw)*k}
+  const d=dist*Math.max(1,.9/cam.aspect);
+  cam.position.set(target.x+d*Math.cos(pitch)*Math.sin(yaw),target.y+d*Math.sin(pitch),target.z+d*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(target)}
+ // only nearby markers, so the view stays readable
+ tags.forEach((t,i)=>t.visible=walk?t.position.distanceTo(cam.position)<90:(dist<330||P[i].g==='a'));
+ scene.fog.near=walk?250:2000;scene.fog.far=walk?800:4000;
+ renderer.render(scene,cam);requestAnimationFrame(frame)})();
+</script>
